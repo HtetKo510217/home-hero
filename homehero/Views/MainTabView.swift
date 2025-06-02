@@ -43,7 +43,7 @@ struct MainTabView: View {
                 }
                 .tag(4)
         }
-        .onChange(of: selectedTab) { oldValue, newValue in
+        .onChange(of: selectedTab) { newValue in
             // This triggers a UI update when the tab changes
             let impact = UIImpactFeedbackGenerator(style: .light)
             impact.impactOccurred()

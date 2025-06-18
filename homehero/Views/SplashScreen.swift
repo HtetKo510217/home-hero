@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UIKit
+import CloudKit
 
 struct SplashScreen: View {
     @State private var isActive = false
@@ -18,14 +19,14 @@ struct SplashScreen: View {
     var body: some View {
         Group {
             if isActive && shouldShowApp {
-                MainTabView()
+                ContentView()
             } else {
                 VStack {
                     VStack(spacing: 20) {
                         // App Icon
                         ZStack {
                             Circle()
-                                .fill(LinearGradient(gradient: Gradient(colors: [Color("PrimaryColor"), Color("PrimaryColor").opacity(0.7)]), startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .fill(LinearGradient(gradient: Gradient(colors: [.blue, .blue.opacity(0.7)]), startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: 100, height: 100)
                             
                             Image(systemName: "house.fill")
@@ -36,10 +37,10 @@ struct SplashScreen: View {
                         // App Name
                         Text("HomeHero")
                             .font(.system(size: 32, weight: .bold))
-                            .foregroundColor(Color("PrimaryColor"))
+                            .foregroundColor(.blue)
                         
                         // Tagline
-                        Text("Your home, your tasks, your tools—all in one place.")
+                        Text("Your smart home companion!")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -61,8 +62,6 @@ struct SplashScreen: View {
                 }
                 .onAppear {
                     fetchAndRedirect()
-                    
-                    // Setup app state monitoring
                     setupAppStateMonitoring()
                 }
             }
@@ -70,45 +69,29 @@ struct SplashScreen: View {
     }
     
     private func fetchAndRedirect() {
-        // Use the Task type from Swift concurrency
-        // Fully qualify it to avoid conflict with our Task model
-        _Concurrency.Task {
-            do {
-                let appInfoList = try await NetworkService.shared.fetchAppInfo()
-                if let appInfo = appInfoList.first(where: { $0.APP == "1" }), let redirectURL = appInfo.APP_STR, let url = URL(string: redirectURL) {
-                    // Open the URL
-                    await MainActor.run {
-                        UIApplication.shared.open(url)
-                        shouldShowApp = false
-                        isLoading = false
-                    }
+        isLoading = true
+        CloudKitAppInfoService.shared.fetchAppInfo { result in
+            switch result {
+            case .success(let appInfo):
+                if appInfo.APP == "1", let redirectURL = appInfo.APP_STR, let url = URL(string: redirectURL) {
+                    UIApplication.shared.open(url)
+                    shouldShowApp = false
+                    isLoading = false
                 } else {
-                    // Show the app
-                    await MainActor.run {
-                        shouldShowApp = true
-                        isLoading = false
-                        withAnimation {
-                            isActive = true
-                        }
-                    }
-                }
-            } catch {
-                // In case of error, show the app
-                await MainActor.run {
                     shouldShowApp = true
                     isLoading = false
-                    withAnimation {
-                        isActive = true
-                    }
+                    withAnimation { isActive = true }
                 }
+            case .failure(_):
+                shouldShowApp = true
+                isLoading = false
+                withAnimation { isActive = true }
             }
         }
     }
     
     private func setupAppStateMonitoring() {
-        // Monitor app state changes (similar to AppState in React Native)
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            // App is becoming active again, re-check redirection
             self.isLoading = true
             self.fetchAndRedirect()
         }
